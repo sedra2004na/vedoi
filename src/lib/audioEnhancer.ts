@@ -41,7 +41,7 @@ function fft(re,im){const n=re.length;
       const xr=re[b]*wr-im[b]*wi,xi=re[b]*wi+im[b]*wr;re[b]=re[a]-xr;im[b]=im[a]-xi;re[a]+=xr;im[a]+=xi;}}}
 /* noise reduction: Wiener gain with decision-directed a-priori SNR, noise floor learnt from the quietest speech-free frames */
 async function denoise(x,len,strength,onP){
-  const N=256,H=64,B=N/2+1,win=new Float64Array(N);
+  const N=256,H=128,B=N/2+1,win=new Float64Array(N);
   for(let i=0;i<N;i++)win[i]=Math.sqrt(0.5-0.5*Math.cos(2*Math.PI*(i+0.5)/N));
   const nF=Math.floor((len-N)/H)+1;if(nF<8)return;
   // 1) frame energies (zero frames are pauses without any signal and are left alone)
@@ -75,8 +75,8 @@ async function denoise(x,len,strength,onP){
     for(let k=0;k<B;k++){re[k]*=gain[k];im[k]*=gain[k];prevClean[k]=(re[k]*re[k]+im[k]*im[k]);if(k>0&&k<N/2){re[N-k]=re[k];im[N-k]=-im[k];}}
     // inverse FFT via conjugation
     for(let i=0;i<N;i++)im[i]=-im[i];fft(re,im);
-    for(let i=0;i<N;i++)out[o+i]+=re[i]/N*win[i]/2;
-    if(f%1500===0){if(onP)onP(f/nF);await yieldNow();}
+    for(let i=0;i<N;i++)out[o+i]+=re[i]/N*win[i];
+    if(f%3000===0){if(onP)onP(f/nF);await yieldNow();}
   }
   // keep the untouched tail and write back
   for(let i=0;i<len;i++)x[i]=(i<(nF-1)*H+N)?out[i]:x[i];

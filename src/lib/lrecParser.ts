@@ -8,7 +8,7 @@
  */
 
 // @ts-nocheck
-import TS from './truespeech';
+import TS from './truespeech.ts';
 
 const sleep = (ms: number) => ms > 40 ? new Promise(r => setTimeout(r, ms)) : new Promise(r => {
   if (typeof MessageChannel !== 'undefined') {
@@ -143,6 +143,7 @@ async function parseLrec(buf: ArrayBuffer, onProgress?: (p: number) => void) {
   let W = 0;
   let H = 0;
   let skipped = 0;
+  let drawnRects = 0;
   const bad: Record<string, number> = {};
 
   for (let i = 0; i < recs.length; i++) {
@@ -166,6 +167,7 @@ async function parseLrec(buf: ArrayBuffer, onProgress?: (p: number) => void) {
           if (tc === null) tc = bpx > 1;
           const raw = b.subarray(p + 21, p + 21 + s);
           rects.push({ x, y, w, h, data: tc ? toTrueColor(raw, px, bpx, hdr && hdr.bpp === 15) : raw });
+          drawnRects++;
           W = Math.max(W, x + w);
           H = Math.max(H, y + h);
         } else {
@@ -202,6 +204,7 @@ async function parseLrec(buf: ArrayBuffer, onProgress?: (p: number) => void) {
     H,
     bpp: tc ? 32 : 8,
     ups,
+    drawnRects,
     skipped,
     bad,
     audio,

@@ -17,6 +17,7 @@ import {
 } from 'lucide-react';
 import { parseLrec, newFb, drawFb, applyUpdate, PAL } from '../lib/lrecParser';
 import { convertLecture, fmtTime, fmtSize, ConvertResult } from '../lib/videoConverter';
+import { isServerFfmpegAvailable, convertWithServerFfmpeg } from '../lib/serverConvertClient';
 import { createDemoParsedLecture } from '../lib/demoLectureGenerator';
 
 interface ConverterCardProps {}
@@ -66,7 +67,7 @@ export const ConverterCard: React.FC<ConverterCardProps> = () => {
 
       // Draw initial slide to preview
       setTimeout(() => {
-        renderPreviewSlide(demo, 0);
+        renderPreviewSlide(demo);
       }, 50);
     } catch (err: any) {
       setErrorMessage(err.message || 'فشل تحميل المحاضرة النموذجية.');
@@ -86,7 +87,8 @@ export const ConverterCard: React.FC<ConverterCardProps> = () => {
     if (!ctx) return;
 
     const fb = newFb(lecture.W, lecture.H, lecture.bpp);
-    const limit = timestampLimit !== undefined ? timestampLimit : 0;
+    const firstVisual = lecture.ups.find((u: any) => u.rects && u.rects.length > 0);
+    const limit: number = timestampLimit !== undefined ? timestampLimit : (firstVisual ? firstVisual.ts : 0);
 
     for (const u of lecture.ups) {
       if (u.ts > limit) break;
@@ -123,7 +125,7 @@ export const ConverterCard: React.FC<ConverterCardProps> = () => {
       setStatus('ready');
 
       setTimeout(() => {
-        renderPreviewSlide(parsed, 0);
+        renderPreviewSlide(parsed);
       }, 50);
     } catch (err: any) {
       setErrorMessage(err.message || 'حدث خطأ أثناء قراءة ملف المحاضرة. تأكد من أنه ملف .lrec سليم.');
@@ -144,22 +146,35 @@ export const ConverterCard: React.FC<ConverterCardProps> = () => {
     cancelTokenRef.current = { cancelled: false };
 
     try {
-      const result = await convertLecture(
-        parsedLecture,
-        {
-          enhanceAudio: true,
-          denoiseStrength: 16,
-          presenceBoost: 4,
-          forceSoft: false,
-          fps: 10
-        },
-        (pct: number, stage: string) => {
-          setProgress(Math.min(99, Math.round(pct * 100)));
-          setStageText(stage);
-        },
-        cancelTokenRef.current,
-        previewCanvasRef.current
-      );
+      const onProg = (pct: number, stage: string) => {
+        setProgress(Math.min(99, Math.round(pct * 100)));
+        setStageText(stage);
+      };
+
+      const useServer = await isServerFfmpegAvailable();
+      let result: ConvertResult;
+
+      if (useServer) {
+        result = await convertWithServerFfmpeg(
+          file,
+          parsedLecture,
+          onProg,
+          cancelTokenRef.current
+        );
+      } else {
+        result = await convertLecture(
+          parsedLecture,
+          {
+            enhanceAudio: true,
+            denoiseStrength: 16,
+            presenceBoost: 4,
+            forceSoft: false
+          },
+          onProg,
+          cancelTokenRef.current,
+          previewCanvasRef.current
+        );
+      }
 
       const url = URL.createObjectURL(result.blob);
       setVideoUrl(url);
@@ -183,12 +198,14 @@ export const ConverterCard: React.FC<ConverterCardProps> = () => {
 
   const downloadVideo = () => {
     if (!convertResult || !videoUrl) return;
+    const safeName = (fileName || 'lecture').replace(/[<>:"/\\|?*\x00-\x1F]/g, '_').trim() || 'lecture';
     const a = document.createElement('a');
     a.href = videoUrl;
-    a.download = `${fileName}.mp4`;
+    a.download = `${safeName}.mp4`;
+    a.rel = 'noopener';
     document.body.appendChild(a);
     a.click();
-    a.remove();
+    setTimeout(() => a.remove(), 1500);
   };
 
   const resetAll = () => {
@@ -253,12 +270,23 @@ export const ConverterCard: React.FC<ConverterCardProps> = () => {
                 أو انقر لتصفح جهازك واختيار ملف المحاضرة المسجل من بوابة الطالب بالجامعة الافتراضية
               </p>
 
-              <div className="flex items-center justify-center">
+              <div className="flex flex-wrap items-center justify-center gap-3">
                 <button
                   type="button"
                   className="px-6 py-3 rounded-xl text-sm font-bold bg-emerald-700 hover:bg-emerald-800 text-white transition-colors shadow-xs cursor-pointer"
                 >
                   اختيار ملف من الجهاز
+                </button>
+                <button
+                  type="button"
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    loadDemoLecture();
+                  }}
+                  className="px-5 py-3 rounded-xl text-sm font-semibold bg-stone-200 dark:bg-stone-800 hover:bg-stone-300 dark:hover:bg-stone-700 text-stone-800 dark:text-stone-200 transition-colors cursor-pointer flex items-center gap-2"
+                >
+                  <Sparkles className="w-4 h-4 text-emerald-600 dark:text-emerald-400" />
+                  تجربة محاضرة نموذجية جاهزة
                 </button>
               </div>
 
@@ -310,19 +338,21 @@ export const ConverterCard: React.FC<ConverterCardProps> = () => {
                 </div>
               </div>
 
-              {status !== 'converting' && (
-                <button
-                  onClick={resetAll}
-                  className="px-3 py-1.5 rounded-lg text-xs font-semibold text-stone-600 dark:text-stone-400 hover:text-stone-900 dark:hover:text-stone-100 hover:bg-stone-100 dark:hover:bg-stone-800 transition-colors flex items-center gap-1.5"
-                >
-                  <RefreshCw className="w-3.5 h-3.5" />
-                  اختيار ملف آخر
-                </button>
-              )}
+              <div className="flex items-center gap-2">
+                {status !== 'converting' && (
+                  <button
+                    onClick={resetAll}
+                    className="px-3 py-1.5 rounded-lg text-xs font-semibold text-stone-600 dark:text-stone-400 hover:text-stone-900 dark:hover:text-stone-100 hover:bg-stone-100 dark:hover:bg-stone-800 transition-colors flex items-center gap-1.5"
+                  >
+                    <RefreshCw className="w-3.5 h-3.5" />
+                    اختيار ملف آخر
+                  </button>
+                )}
+              </div>
             </div>
 
             {/* Lecture Metadata Chips (Clean unboxed style) */}
-            <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
               <div className="p-3 bg-stone-50 dark:bg-stone-800/50 rounded-xl border border-stone-200/60 dark:border-stone-700/60">
                 <div className="flex items-center gap-1.5 text-xs text-stone-500 dark:text-stone-400 mb-1">
                   <Clock className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400" />
@@ -352,16 +382,6 @@ export const ConverterCard: React.FC<ConverterCardProps> = () => {
                   {parsedLecture.audio ? 'موجود (TrueSpeech)' : 'صامت (بدون صوت)'}
                 </div>
               </div>
-
-              <div className="p-3 bg-stone-50 dark:bg-stone-800/50 rounded-xl border border-stone-200/60 dark:border-stone-700/60">
-                <div className="flex items-center gap-1.5 text-xs text-stone-500 dark:text-stone-400 mb-1">
-                  <Sparkles className="w-3.5 h-3.5 text-amber-500" />
-                  عدد الشرائح
-                </div>
-                <div className="font-mono text-base font-bold text-stone-900 dark:text-stone-100 tabular-nums">
-                  {parsedLecture.ups.length} شريحة / تحديث
-                </div>
-              </div>
             </div>
 
             {/* Display Video Player if Done, otherwise Canvas Preview */}
@@ -384,6 +404,9 @@ export const ConverterCard: React.FC<ConverterCardProps> = () => {
                     controls
                     autoPlay
                     playsInline
+                    onError={() => {
+                      setErrorMessage('تعذر تشغيل الفيديو داخل المتصفح. جرّب تنزيله وتشغيله عبر مشغّل وسائط مثل VLC، أو اضغط «إعادة التحويل».');
+                    }}
                     className="w-full h-full object-contain"
                   />
                 ) : (

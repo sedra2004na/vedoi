@@ -1,6 +1,6 @@
 {
   "name": "محول محاضرات الجامعة الافتراضية السورية | SVU Lecture Converter",
-  "description": "أداة متقدمة لتحويل ملفات محاضرات الجامعة الافتراضية السورية (.lrec) إلى فيديو MP4 مباشرة في المتصفح مع تحسين الصوت وشرح تقني مفصل.",
+  "description": "أداة متقدمة لتحويل ملفات محاضرات الجامعة الافتراضية السورية (.lrec) إلى فيديو MP4 مباشرة في المتصفح مع تحسين الصوت وسرعة فائقة.",
   "requestFramePermissions": [],
   "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
 }

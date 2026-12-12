@@ -76,7 +76,7 @@ export default function App() {
             محوّل تسجيلات المحاضرات إلى فيديو MP4
           </h1>
           <p className="text-sm sm:text-base text-stone-600 dark:text-stone-300 max-w-2xl mx-auto leading-relaxed">
-            حوّل ملفات المحاضرات <span className="font-mono font-bold text-emerald-700 dark:text-emerald-400">.lrec</span> مباشرة في متصفحك إلى فيديو MP4 عالي الدقة مع تنقية الصوت وتوافق كامل مع كافة المشغلات.
+            حوّل ملفات المحاضرات <span className="font-mono font-bold text-emerald-700 dark:text-emerald-400">.lrec</span> مباشرة في متصفحك إلى فيديو MP4 عالي الدقة مع تنقية الصوت وتوافق تام مع جميع الأجهزة.
           </p>
         </div>
 
