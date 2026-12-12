@@ -1,6 +1,7 @@
 import fs from 'fs';
 import os from 'os';
 import path from 'path';
+import { execFileSync } from 'child_process';
 import express from 'express';
 import { createServer as createViteServer } from 'vite';
 import {
@@ -11,7 +12,14 @@ import {
   createJobId
 } from './src/server/ffmpegConverter.ts';
 
-const PORT = 3000;
+const PORT = Number(process.env.PORT) || 3000;
+let HAS_FFMPEG = false;
+try {
+  execFileSync('ffmpeg', ['-version'], { stdio: 'ignore' });
+  HAS_FFMPEG = true;
+} catch {
+  HAS_FFMPEG = false;
+}
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const MAX_LREC_BYTES = 500 * 1024 * 1024; // 500 MB total
 const MAX_RAW_BYTES = 100 * 1024 * 1024;  // 100 MB total
@@ -97,7 +105,7 @@ async function startServer() {
   const app = express();
 
   app.get('/api/health', (_req, res) => {
-    res.json({ ok: true, engine: 'ffmpeg' });
+    res.json({ ok: true, engine: HAS_FFMPEG ? 'ffmpeg' : 'client' });
   });
 
   // Chunked upload flow (bypasses Cloud Run 32 MB HTTP/1.1 request body limit for large .lrec files)
